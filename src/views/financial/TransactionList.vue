@@ -31,7 +31,7 @@
               {{ item.splitCount }}f
             </span>
             <span class="font-bold text-base tracking-tight" :class="item.nature === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
-              {{ formatCurrency(item.saleTotal || item.amount) }}
+              {{ formatCurrency(getDisplayAmount(item)) }}
             </span>
           </div>
         </template>
@@ -126,6 +126,7 @@ import { authService } from '../../services/authService';
 import { enumService } from '../../services/enumService';
 import { confirmBridge } from '../../services/confirmBridge';
 import { toastBridge } from '../../services/toastBridge';
+import { Money } from '../../utils/Money';
 
 const props = defineProps({
   month: {
@@ -217,6 +218,18 @@ const fetchDataAdapter = async (params) => {
 watch([() => props.month, () => props.year, () => props.day], () => {
   tableRef.value?.loadData();
 });
+
+const getDisplayAmount = (item) => {
+  const baseAmount = item.saleTotal || item.amount || 0;
+  if (
+    item.discountPercentage > 0 &&
+    item.originalAmount > 0 &&
+    Number(baseAmount) === Number(item.originalAmount)
+  ) {
+    return Money.of(item.originalAmount).applyDiscount(item.discountPercentage).toNumber();
+  }
+  return baseAmount;
+};
 
 const formatCurrency = (value) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);

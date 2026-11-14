@@ -195,6 +195,9 @@ export function useTransactionForm(props, emit, form, selectedPaymentMethod, spl
               } else {
                 isSplitPayment.value = false;
                 const single = paymentSplits.value[0];
+                if (form.value.amount != null) {
+                  single.amount = form.value.amount;
+                }
                 if (single.paymentMethodId && !form.value.paymentMethodId) {
                   form.value.paymentMethodId = single.paymentMethodId;
                   form.value.paymentMethodName = single.paymentMethodName;

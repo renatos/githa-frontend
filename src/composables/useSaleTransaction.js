@@ -117,6 +117,7 @@ export function useSaleTransaction(form, paymentSplits, isSplitPayment, saleTran
         Money.zero()
       );
       const totalPct = grossTotal.isPositive() ? grossTotal.calculateDiscountPercentage(totalDisc) : 0;
+      const finalAmount = grossTotal.applyDiscount(totalDisc).toNumber();
       
       discountSummary.value = {
         mode: 'ITEM',
@@ -133,8 +134,12 @@ export function useSaleTransaction(form, paymentSplits, isSplitPayment, saleTran
             netAmount: it.netAmount ? Money.of(it.netAmount).toNumber() : subtotal.applyDiscount(disc).toNumber()
           };
         }),
-        finalAmount: grossTotal.applyDiscount(totalDisc).toNumber()
+        finalAmount
       };
+
+      form.value.originalAmount = grossTotal.toNumber();
+      form.value.amount = finalAmount;
+      form.value.discountPercentage = totalPct;
       return;
     }
 
@@ -269,7 +274,7 @@ export function useSaleTransaction(form, paymentSplits, isSplitPayment, saleTran
             paymentMethodName: split.paymentMethodName,
             amount: split.amount,
             originalAmount: isSplitPayment.value ? split.amount : (form.value.originalAmount || split.amount),
-            discountPercentage: form.value.discountPercentage || split.discountPercentage || null,
+            discountPercentage: form.value.discountPercentage || null,
             status: form.value.status
           };
         })

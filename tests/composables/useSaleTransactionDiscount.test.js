@@ -48,12 +48,12 @@ describe('useSaleTransaction Discount Management', () => {
     expect(saleItems.value[0].netAmount).toBe(48.89);
   });
 
-  it('deve reconstruir desconto por ITEM quando itens possuem discountAmount > 0', () => {
+  it('deve reconstruir desconto por ITEM quando itens possuem discountAmount > 0 e atualizar form.amount com valor liquido', () => {
     const form = ref({
-      amount: 40.00,
-      originalAmount: 50.00
+      amount: 460.00,
+      originalAmount: 460.00
     });
-    const paymentSplits = ref([{ amount: 40.00 }]);
+    const paymentSplits = ref([{ amount: 460.00 }]);
     const isSplitPayment = ref(false);
     const saleTransactionRef = ref(null);
     const emit = () => {};
@@ -66,26 +66,29 @@ describe('useSaleTransaction Discount Management', () => {
 
     saleItems.value = [
       {
-        id: 1,
+        id: 1032,
         type: 'SERVICE',
-        serviceName: 'Barba',
-        unitPrice: 50.00,
+        serviceName: 'Manutenção anual micro',
+        unitPrice: 460.00,
         quantity: 1,
-        subtotal: 50.00,
-        discountAmount: 10.00,
-        netAmount: 40.00
+        subtotal: 460.00,
+        discountAmount: 22.95,
+        netAmount: 437.05
       }
     ];
 
     initDiscountFromTransaction({
-      originalAmount: 50.00,
-      amount: 40.00
+      originalAmount: 460.00,
+      amount: 460.00,
+      discountPercentage: 4.99
     });
 
     expect(discountSummary.value).not.toBeNull();
     expect(discountSummary.value.mode).toBe('ITEM');
-    expect(discountSummary.value.totalDiscountAmount).toBe(10.00);
-    expect(discountSummary.value.totalDiscountPercentage).toBe(20.00);
+    expect(discountSummary.value.totalDiscountAmount).toBe(22.95);
+    expect(discountSummary.value.finalAmount).toBe(437.05);
+    expect(form.value.originalAmount).toBe(460.00);
+    expect(form.value.amount).toBe(437.05);
   });
 
   it('deve manter discountSummary como null quando não há nenhum desconto', () => {
