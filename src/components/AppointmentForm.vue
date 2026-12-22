@@ -90,8 +90,8 @@
 
           <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden shadow-xs">
             <!-- Header Desktop -->
-            <div class="hidden md:grid grid-cols-[1fr_180px_160px_130px_48px] gap-3 p-3 bg-slate-100 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <div>Serviço / Profissional</div>
+            <div class="hidden md:grid grid-cols-[1fr_195px_160px_130px_48px] gap-3 p-3 bg-slate-100 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div>Serviço</div>
               <div>Profissional</div>
               <div>Horário (Início - Fim)</div>
               <div class="text-right">Valor</div>
@@ -103,7 +103,7 @@
               <div
                 v-for="(proc, index) in procedures"
                 :key="proc.tempId || proc.id || index"
-                class="flex flex-col md:grid md:grid-cols-[1fr_180px_160px_130px_48px] gap-3 p-3 items-center group hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
+                class="flex flex-col md:grid md:grid-cols-[1fr_195px_160px_130px_48px] gap-3 p-3 items-center group hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors"
               >
                 <!-- Serviço -->
                 <div class="flex items-center gap-2.5 min-w-0 w-full">
@@ -121,16 +121,51 @@
                         {{ getStatusDescription(proc.status) }}
                       </span>
                     </div>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 md:hidden">{{ proc.professional.name || 'Sem profissional' }}</p>
+                    <div class="relative flex items-center mt-1.5 md:hidden">
+                      <i class="fa-solid fa-user-tie text-[10px] text-slate-400 pointer-events-none absolute left-2.5"></i>
+                      <select
+                        :value="proc.professional?.id || ''"
+                        :disabled="isProcedureProfessionalLocked(proc)"
+                        :title="getProfessionalLockTooltip(proc)"
+                        data-testid="procedure-professional-select-mobile"
+                        aria-label="Profissional do procedimento"
+                        class="form-select w-full h-8 pl-7 pr-6 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 outline-none truncate transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                        @change="onProcedureProfessionalChange(proc, $event)"
+                      >
+                        <option value="">Selecione...</option>
+                        <option
+                          v-for="prof in getProfessionalOptions(proc)"
+                          :key="prof.id"
+                          :value="prof.id"
+                        >
+                          {{ prof.name }}
+                        </option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
                 <!-- Profissional (Desktop) -->
-                <div class="hidden md:flex items-center min-w-0">
-                  <span class="text-xs text-slate-700 dark:text-slate-300 font-medium truncate">
-                    <i class="fa-solid fa-user-tie text-[10px] text-slate-400 mr-1"></i>
-                    {{ proc.professional.name || 'Padrão' }}
-                  </span>
+                <div class="hidden md:flex items-center min-w-0 w-full relative">
+                  <i class="fa-solid fa-user-tie text-[10px] text-slate-400 pointer-events-none absolute left-2.5"></i>
+                  <select
+                    :value="proc.professional?.id || ''"
+                    :disabled="isProcedureProfessionalLocked(proc)"
+                    :title="getProfessionalLockTooltip(proc)"
+                    data-testid="procedure-professional-select"
+                    aria-label="Profissional do procedimento"
+                    class="form-select w-full h-8 pl-7 pr-6 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 outline-none truncate transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    @change="onProcedureProfessionalChange(proc, $event)"
+                  >
+                    <option value="">Selecione...</option>
+                    <option
+                      v-for="prof in getProfessionalOptions(proc)"
+                      :key="prof.id"
+                      :value="prof.id"
+                    >
+                      {{ prof.name }}
+                    </option>
+                  </select>
                 </div>
 
                 <!-- Horário com Início e Fim editáveis -->
@@ -511,6 +546,7 @@ const discountSummary = ref(null);
 
 const originalStatus = ref('');
 const appointmentStatuses = ref([]);
+const professionals = ref([]);
 const selectedServiceDuration = ref(0);
 const showGroupStatusModal = ref(false);
 
@@ -953,6 +989,7 @@ onMounted(() => {
         transactionId: apt.transactionId || form.value.transactionId || null,
         _original: {
           clientId: form.value.client.id,
+          professionalId: form.value.professional.id,
           date: form.value.date,
           start: startStr,
           end: endStr,
@@ -997,6 +1034,7 @@ onMounted(() => {
 
   checkUserRole();
   loadStatuses();
+  loadProfessionals();
 });
 
 onMounted(async () => {
@@ -1056,6 +1094,7 @@ onMounted(async () => {
                     transactionId: item.transactionId || null,
                     _original: {
                       clientId: item.clientId || item.client?.id || form.value.client.id,
+                      professionalId: item.professionalId || item.professional?.id,
                       date: dateStr,
                       start: startStr,
                       end: endStr,
@@ -1114,6 +1153,55 @@ onMounted(async () => {
 
 const loadStatuses = async () => {
   appointmentStatuses.value = await enumService.getOptions('AppointmentStatus');
+};
+
+const loadProfessionals = async () => {
+  try {
+    const response = await professionalService.getAll({ page: 0, size: 100 });
+    const list = Array.isArray(response?.data) ? response.data : (response?.data?.content || []);
+    professionals.value = list
+      .filter(p => p.active !== false)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR'));
+  } catch (e) {
+    console.error('Failed to load professionals', e);
+  }
+};
+
+const getProfessionalOptions = (proc) => {
+  const options = [...professionals.value];
+  const currentId = proc?.professional?.id;
+  if (currentId && !options.some(p => String(p.id) === String(currentId))) {
+    options.unshift({
+      id: currentId,
+      name: proc.professional.name || `Profissional #${currentId}`
+    });
+  }
+  return options;
+};
+
+const isProcedureProfessionalLocked = (proc) => {
+  if (!canSave.value) return true;
+  return !!proc?.transactionId || (hasLinkedTransaction.value && proc?.id === form.value.id);
+};
+
+const getProfessionalLockTooltip = (proc) => {
+  if (!canSave.value) return saveTooltip.value;
+  if (proc?.transactionId || (hasLinkedTransaction.value && proc?.id === form.value.id)) {
+    return 'Profissional bloqueado: procedimento possui transação financeira vinculada.';
+  }
+  return 'Alterar profissional responsável pelo procedimento';
+};
+
+const onProcedureProfessionalChange = (proc, event) => {
+  const selectedId = event.target.value;
+  const matched = getProfessionalOptions(proc).find(p => String(p.id) === String(selectedId));
+  proc.professional = matched
+    ? { id: matched.id, name: matched.name }
+    : { id: selectedId ? Number(selectedId) : '', name: '' };
+
+  if (proc.id === form.value.id || procedures.value.length === 1) {
+    form.value.professional = { ...proc.professional };
+  }
 };
 
 const getStatusDescription = (status) => {
@@ -1179,8 +1267,16 @@ const save = () => {
     return;
   }
 
-  // Validação de horários
+  // Validação de profissional e horários
   for (const proc of procedures.value) {
+    if (!proc.professional?.id) {
+      confirmBridge.alert({
+        title: 'Profissional obrigatório',
+        message: `Selecione um profissional para o procedimento ${proc.service.name || ''}.`,
+        type: 'warning'
+      });
+      return;
+    }
     if (!proc.start || !proc.end) {
       confirmBridge.alert({
         title: 'Horário incompleto',
@@ -1253,6 +1349,7 @@ const isProcedureFieldsModified = (proc) => {
   const orig = proc._original;
   const currentNet = proc.netAmount !== undefined ? proc.netAmount : (proc.price - (proc.discountAmount || 0));
   if (String(orig.clientId || '') !== String(form.value.client?.id || '')) return true;
+  if (String(orig.professionalId || '') !== String(proc.professional?.id || '')) return true;
   if (orig.date !== form.value.date) return true;
   if (orig.start !== proc.start || orig.end !== proc.end) return true;
   if (round2(orig.discountAmount || 0) !== round2(proc.discountAmount || 0)) return true;

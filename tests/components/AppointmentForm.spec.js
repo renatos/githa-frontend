@@ -7,6 +7,7 @@ import { enumService } from '../../src/services/enumService';
 import { appointmentService } from '../../src/services/appointmentService';
 import { serviceService } from '../../src/services/serviceService';
 import { clientService } from '../../src/services/clientService';
+import { professionalService } from '../../src/services/professionalService';
 
 vi.mock('../../src/services/confirmBridge', () => ({
   confirmBridge: {
@@ -50,6 +51,21 @@ vi.mock('../../src/services/clientService', () => ({
   clientService: {
     getById: vi.fn(() => Promise.resolve({ data: null })),
     getAll: vi.fn(() => Promise.resolve({ data: [] }))
+  }
+}));
+
+vi.mock('../../src/services/professionalService', () => ({
+  professionalService: {
+    getById: vi.fn(() => Promise.resolve({ data: null })),
+    getAll: vi.fn(() => Promise.resolve({
+      data: {
+        content: [
+          { id: 3, name: 'Dra. Maria', active: true },
+          { id: 4, name: 'Giselle', active: true },
+          { id: 5, name: 'Thaís', active: true }
+        ]
+      }
+    }))
   }
 }));
 
@@ -289,5 +305,218 @@ describe('AppointmentForm.vue - Transaction Status Lock', () => {
       status: 'COMPLETED'
     }));
     expect(emitted[0][0].items).toBeUndefined();
+  });
+
+  it('allows changing professional inline on a single appointment and emits updated professionalId', async () => {
+    const appointment = {
+      id: 77,
+      clientId: 10,
+      clientName: 'Ildete Reis',
+      serviceId: 2,
+      serviceName: 'Design de sobrancelhas',
+      professionalId: 4,
+      professionalName: 'Giselle',
+      startTime: '2026-12-23T14:00:00',
+      endTime: '2026-12-23T14:30:00',
+      status: 'SCHEDULED',
+      price: 50
+    };
+
+    appointmentService.getById.mockResolvedValueOnce({ data: { ...appointment } });
+
+    const wrapper = mount(AppointmentForm, {
+      props: { appointment },
+      global: {
+        stubs: {
+          BaseModal: {
+            template: '<div><slot name="header-content"></slot><slot></slot><slot name="footer"></slot></div>'
+          },
+          BaseLookup: true,
+          TransactionDiscountModal: true,
+          AppointmentGroupStatusModal: true,
+          ClientForm: true,
+          ProfessionalForm: true,
+          ServiceForm: true
+        }
+      }
+    });
+
+    await new Promise(r => setTimeout(r, 20));
+
+    const profSelect = wrapper.find('[data-testid="procedure-professional-select"]');
+    expect(profSelect.exists()).toBe(true);
+    expect(profSelect.element.value).toBe('4');
+
+    await profSelect.setValue('5');
+    wrapper.vm.save();
+
+    const emitted = wrapper.emitted('save');
+    expect(emitted).toBeTruthy();
+    expect(emitted[0][0]).toEqual(expect.objectContaining({
+      id: 77,
+      professionalId: 5
+    }));
+  });
+
+  it('detects professional change on sibling procedure in multi-procedure session and includes it in items', async () => {
+    const groupId = '22222222-3333-4444-5555-666666666666';
+    const appt1 = {
+      id: 101,
+      groupId,
+      clientId: 10,
+      clientName: 'Cliente Sessão',
+      serviceId: 2,
+      serviceName: 'Limpeza de Pele',
+      professionalId: 3,
+      professionalName: 'Dra. Maria',
+      startTime: '2026-12-23T09:00:00',
+      endTime: '2026-12-23T10:00:00',
+      status: 'SCHEDULED',
+      price: 150
+    };
+    const appt2 = {
+      id: 102,
+      groupId,
+      clientId: 10,
+      clientName: 'Cliente Sessão',
+      serviceId: 3,
+      serviceName: 'Design de sobrancelhas',
+      professionalId: 4,
+      professionalName: 'Giselle',
+      startTime: '2026-12-23T10:00:00',
+      endTime: '2026-12-23T10:30:00',
+      status: 'SCHEDULED',
+      price: 50
+    };
+
+    appointmentService.getById.mockResolvedValueOnce({ data: { ...appt1 } });
+    appointmentService.getAll.mockResolvedValueOnce({ data: { content: [appt1, appt2] } });
+
+    const wrapper = mount(AppointmentForm, {
+      props: { appointment: appt1 },
+      global: {
+        stubs: {
+          BaseModal: {
+            template: '<div><slot name="header-content"></slot><slot></slot><slot name="footer"></slot></div>'
+          },
+          BaseLookup: true,
+          TransactionDiscountModal: true,
+          AppointmentGroupStatusModal: true,
+          ClientForm: true,
+          ProfessionalForm: true,
+          ServiceForm: true
+        }
+      }
+    });
+
+    await new Promise(r => setTimeout(r, 20));
+
+    const profSelects = wrapper.findAll('[data-testid="procedure-professional-select"]');
+    expect(profSelects.length).toBe(2);
+
+    // Change professional of sibling procedure (id 102) from Giselle (4) to Thaís (5)
+    await profSelects[1].setValue('5');
+    wrapper.vm.save();
+
+    const emitted = wrapper.emitted('save');
+    expect(emitted).toBeTruthy();
+    expect(emitted[0][0].items).toBeDefined();
+    const updatedSibling = emitted[0][0].items.find(item => item.id === 102);
+    expect(updatedSibling).toEqual(expect.objectContaining({
+      id: 102,
+      professionalId: 5
+    }));
+  });
+
+  it('disables inline professional select when procedure has a linked transaction', async () => {
+    const appointment = {
+      id: 50,
+      clientId: 10,
+      clientName: 'Cliente Teste',
+      serviceId: 2,
+      serviceName: 'Limpeza',
+      professionalId: 3,
+      professionalName: 'Dra. Maria',
+      startTime: '2026-10-15T14:00:00',
+      endTime: '2026-10-15T15:00:00',
+      status: 'COMPLETED',
+      price: 150,
+      transactionId: 2120
+    };
+
+    appointmentService.getById.mockResolvedValueOnce({ data: { ...appointment } });
+
+    const wrapper = mount(AppointmentForm, {
+      props: { appointment },
+      global: {
+        stubs: {
+          BaseModal: {
+            template: '<div><slot name="header-content"></slot><slot></slot><slot name="footer"></slot></div>'
+          },
+          BaseLookup: true,
+          TransactionDiscountModal: true,
+          AppointmentGroupStatusModal: true,
+          ClientForm: true,
+          ProfessionalForm: true,
+          ServiceForm: true
+        }
+      }
+    });
+
+    await new Promise(r => setTimeout(r, 20));
+
+    expect(wrapper.find('[data-testid="procedure-professional-select"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="procedure-professional-select-mobile"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('keeps inactive linked professional as fallback option in inline select', async () => {
+    professionalService.getAll.mockResolvedValueOnce({
+      data: {
+        content: [
+          { id: 4, name: 'Giselle', active: true },
+          { id: 5, name: 'Thaís', active: true }
+        ]
+      }
+    });
+
+    const appointment = {
+      id: 88,
+      clientId: 10,
+      clientName: 'Cliente Antigo',
+      serviceId: 2,
+      serviceName: 'Design',
+      professionalId: 99,
+      professionalName: 'Ex-Profissional',
+      startTime: '2026-12-23T14:00:00',
+      endTime: '2026-12-23T14:30:00',
+      status: 'SCHEDULED',
+      price: 50
+    };
+
+    appointmentService.getById.mockResolvedValueOnce({ data: { ...appointment } });
+
+    const wrapper = mount(AppointmentForm, {
+      props: { appointment },
+      global: {
+        stubs: {
+          BaseModal: {
+            template: '<div><slot name="header-content"></slot><slot></slot><slot name="footer"></slot></div>'
+          },
+          BaseLookup: true,
+          TransactionDiscountModal: true,
+          AppointmentGroupStatusModal: true,
+          ClientForm: true,
+          ProfessionalForm: true,
+          ServiceForm: true
+        }
+      }
+    });
+
+    await new Promise(r => setTimeout(r, 20));
+
+    const profSelect = wrapper.find('[data-testid="procedure-professional-select"]');
+    const optionTexts = profSelect.findAll('option').map(o => o.text());
+    expect(optionTexts).toContain('Ex-Profissional');
+    expect(profSelect.element.value).toBe('99');
   });
 });
