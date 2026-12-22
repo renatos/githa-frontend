@@ -270,7 +270,7 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import DisplayTags from '@/components/common/DisplayTags.vue';
 import { enumService } from '@/services/enumService';
-import { isValidBrazilianPhone } from '@/utils/formatters';
+import { formatPhone, isValidPhone } from '@/utils/formatters';
 
 const props = defineProps({
   message: { type: Object, required: true },
@@ -412,16 +412,7 @@ const originColorClass = computed(() => {
   return map[props.message.originType] || 'text-blue-600 dark:text-blue-400';
 });
 
-const formatPhone = (phone) => {
-  if (!phone) return '';
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 11) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  return phone;
-};
-
-const isPhoneInvalid = computed(() => !isValidBrazilianPhone(props.message.targetPhone));
+const isPhoneInvalid = computed(() => !isValidPhone(props.message.targetPhone));
 
 const isCollapsing = ref(false);
 const animatingOut = ref(null); // 'right' | 'left' | null

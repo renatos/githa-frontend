@@ -32,7 +32,7 @@
 
       <div class="flex flex-col gap-1.5">
         <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Novo Celular (com DDD)
+          Novo Celular (DDD ou +DDI)
         </label>
         <PhoneInput
           v-model="phone"
@@ -41,7 +41,7 @@
         />
         <p v-if="phone && !isValid" class="text-[11px] text-red-500 flex items-center gap-1 mt-0.5">
           <i class="fa-solid fa-circle-exclamation text-[10px]"></i>
-          Informe um DDD + celular válido (10 ou 11 dígitos)
+          Informe um telefone válido (DDD + 10/11 dígitos ou +DDI internacional)
         </p>
       </div>
     </div>
@@ -77,7 +77,7 @@ import BaseModal from '../common/BaseModal.vue';
 import PhoneInput from '../common/PhoneInput.vue';
 import { clientService } from '../../services/clientService';
 import { toastBridge } from '../../services/toastBridge';
-import { isValidBrazilianPhone } from '../../utils/formatters';
+import { isValidPhone } from '../../utils/formatters';
 import { useModal } from '../../composables/useModal';
 
 const props = defineProps({
@@ -101,7 +101,7 @@ useModal(emit);
 const phone = ref(props.currentPhone || '');
 const saving = ref(false);
 
-const isValid = computed(() => isValidBrazilianPhone(phone.value));
+const isValid = computed(() => isValidPhone(phone.value));
 
 const saveAndApprove = async () => {
   if (!isValid.value || saving.value) return;

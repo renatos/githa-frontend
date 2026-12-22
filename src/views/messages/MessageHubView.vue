@@ -624,7 +624,11 @@ const applyFiltersAndSort = (items) => {
     if (filters.value.search) {
       const q = filters.value.search.toLowerCase().trim();
       const matchName = msg.targetName && msg.targetName.toLowerCase().includes(q);
-      const matchPhone = msg.targetPhone && msg.targetPhone.includes(q.replace(/\D/g, ''));
+      const queryDigits = q.replace(/\D/g, '');
+      const matchPhone =
+        queryDigits.length > 0 &&
+        msg.targetPhone &&
+        msg.targetPhone.replace(/\D/g, '').includes(queryDigits);
       if (!matchName && !matchPhone) return false;
     }
 

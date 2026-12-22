@@ -128,6 +128,8 @@
 </template>
 
 <script setup>
+import { formatPhone } from '@/utils/formatters';
+
 defineProps({
   messages: { type: Array, default: () => [] },
   loading: { type: Boolean, default: () => false },
@@ -146,15 +148,6 @@ const isOverflowMessage = (msg) => {
   } catch {
     return false;
   }
-};
-
-const formatPhone = (phone) => {
-  if (!phone) return '';
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 11) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  return phone;
 };
 
 const formatDateTime = (dateStr) => {

@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatDateOnly, formatDateTime, formatCurrency, formatCompactCurrency, formatShortName, formatPhone, round2 } from '../src/utils/formatters';
+import {
+  formatDate,
+  formatDateOnly,
+  formatDateTime,
+  formatCurrency,
+  formatCompactCurrency,
+  formatShortName,
+  formatPhone,
+  isValidBrazilianPhone,
+  isValidInternationalPhone,
+  isValidPhone,
+  round2,
+} from '../src/utils/formatters';
 
 describe('formatters utility', () => {
   describe('formatDate and formatDateOnly', () => {
@@ -63,9 +75,39 @@ describe('formatters utility', () => {
     });
   });
 
-  describe('formatPhone', () => {
-    it('formats 11 digit phones', () => {
+  describe('formatPhone and validation', () => {
+    it('formats 10 and 11 digit Brazilian phones and +55 phones', () => {
       expect(formatPhone('11999998888')).toBe('(11) 99999-8888');
+      expect(formatPhone('3133334444')).toBe('(31) 3333-4444');
+      expect(formatPhone('5531999998888')).toBe('(31) 99999-8888');
+      expect(formatPhone('+55 (31) 99999-8888')).toBe('(31) 99999-8888');
+    });
+
+    it('formats international phones correctly', () => {
+      expect(formatPhone('+19176979353')).toBe('+1 (917) 697-9353');
+      expect(formatPhone('+1 (917) 697-9353')).toBe('+1 (917) 697-9353');
+      expect(formatPhone('+351912345678')).toBe('+351 912 345 678');
+      expect(formatPhone('+447911123456')).toBe('+44 791 112 3456');
+    });
+
+    it('validates Brazilian and international phones accurately', () => {
+      expect(isValidBrazilianPhone('31999998888')).toBe(true);
+      expect(isValidBrazilianPhone('5531999998888')).toBe(true);
+      expect(isValidBrazilianPhone('+55 (31) 99999-8888')).toBe(true);
+      expect(isValidBrazilianPhone('+19176979353')).toBe(false);
+
+      expect(isValidInternationalPhone('+19176979353')).toBe(true);
+      expect(isValidInternationalPhone('+1 (917) 697-9353')).toBe(true);
+      expect(isValidInternationalPhone('+351912345678')).toBe(true);
+      expect(isValidInternationalPhone('+123')).toBe(false);
+      expect(isValidInternationalPhone('+0123456789')).toBe(false);
+      expect(isValidInternationalPhone('31999998888')).toBe(false);
+
+      expect(isValidPhone('31999998888')).toBe(true);
+      expect(isValidPhone('+19176979353')).toBe(true);
+      expect(isValidPhone('+351912345678')).toBe(true);
+      expect(isValidPhone('+123')).toBe(false);
+      expect(isValidPhone('12345')).toBe(false);
     });
   });
 

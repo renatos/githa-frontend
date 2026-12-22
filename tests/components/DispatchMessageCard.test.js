@@ -187,4 +187,29 @@ describe('DispatchMessageCard.vue', () => {
     expect(wrapper.emitted('open-client')).toBeTruthy();
     expect(wrapper.emitted('open-client')[0][0]).toBe(42);
   });
+
+  it('formats international phone and allows approval without invalid warning', async () => {
+    const intlMessage = {
+      ...baseMessage,
+      targetPhone: '+19176979353'
+    };
+
+    const wrapper = mount(DispatchMessageCard, {
+      props: {
+        message: intlMessage,
+        professionals: []
+      }
+    });
+
+    expect(wrapper.text()).toContain('+1 (917) 697-9353');
+    expect(wrapper.find('span[title*="Celular inválido"]').exists()).toBe(false);
+
+    const approveBtn = wrapper.findAll('button').find(b => b.text().includes('Aprovar'));
+    await approveBtn.trigger('click');
+
+    await vi.waitFor(() => {
+      expect(wrapper.emitted('approve')).toBeTruthy();
+    });
+    expect(wrapper.emitted('phone-correction-needed')).toBeFalsy();
+  });
 });

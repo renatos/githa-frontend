@@ -6,19 +6,22 @@
  */
 export const getWhatsappLink = (phone, message = '') => {
   if (!phone) return '#';
-  
+
+  const trimmed = phone.toString().trim();
+  const hasLeadingPlus = trimmed.startsWith('+');
+
   // Remove non-digits
-  const cleanPhone = phone.toString().replace(/\D/g, '');
-  
+  const cleanPhone = trimmed.replace(/\D/g, '');
+
   if (!cleanPhone) return '#';
 
-  // Default to Brazil country code (55) if not present and number looks like a local number (8-11 digits)
-  // Standard Brazilian numbers: (DDD) 9XXXX-XXXX (11 digits) or (DDD) XXXX-XXXX (10 digits)
+  // Explicit international E.164 numbers already include their country code
+  // Default to Brazil country code (55) only for non-prefixed local numbers (8-11 digits)
   let finalPhone = cleanPhone;
-  if (cleanPhone.length >= 8 && cleanPhone.length <= 11 && !cleanPhone.startsWith('55')) {
+  if (!hasLeadingPlus && cleanPhone.length >= 8 && cleanPhone.length <= 11 && !cleanPhone.startsWith('55')) {
     finalPhone = `55${cleanPhone}`;
   }
-  
+
   const encodedMessage = message ? `?text=${encodeURIComponent(message)}` : '';
   return `https://wa.me/${finalPhone}${encodedMessage}`;
 };
